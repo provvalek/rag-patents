@@ -1,0 +1,372 @@
+\documentclass[aspectratio=169]{beamer}
+
+\graphicspath{{figs}}
+
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T2A]{fontenc}
+    \usepackage[utf8]{inputenc}
+\else
+    \usepackage{fontspec}
+    \setmainfont{cmunrm.otf}[BoldFont=cmunbx.otf,ItalicFont=cmunti.otf]
+    \setsansfont{cmunss.otf}[BoldFont=cmunsx.otf,ItalicFont=cmunsi.otf]
+\fi
+\usepackage[english,russian]{babel}
+\usepackage{cmap}
+\usepackage{tikz}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{booktabs}
+\usepackage{csquotes}
+\usepackage{amssymb,amsfonts,amsmath}
+
+\usecolortheme{beaver}
+\usefonttheme[onlymath]{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[page number]
+\setbeamertemplate{blocks}[rounded=true,shadow=false]
+\setbeamertemplate{itemize items}[circle]
+\setbeamersize{text margin left=0.6cm,text margin right=0.6cm}
+\setbeamertemplate{frametitle}[default][center]
+\setbeamercolor{frametitle}{fg=black}
+
+\definecolor{accent}{HTML}{8B1A1A}
+\definecolor{soft}{HTML}{6B6B6B}
+\setbeamercolor{block title}{bg=blue!10, fg=blue!50!black}
+\setbeamercolor{block body}{bg=blue!3}
+\setbeamercolor{block title alerted}{bg=accent!12, fg=accent}
+\setbeamercolor{block body alerted}{bg=accent!3}
+\setbeamercolor{block title example}{bg=green!12, fg=green!35!black}
+\setbeamercolor{block body example}{bg=green!3}
+
+\newcommand{\Rk}[1]{\mathrm{Recall@}#1}
+\newcommand{\src}[1]{{\scriptsize\color{soft} #1}}
+
+\begin{document}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}[plain,t]
+    \centering
+    \vspace*{1.0cm}
+    {\usebeamercolor[fg]{title}\LARGE\bfseries Сравнение стратегий разбиения\\[3pt] патентных документов\\[3pt] для семантического поиска и RAG\par}
+
+    \vspace{0.5cm}
+    \begin{tikzpicture}\draw[accent, line width=1.2pt] (0,0) -- (6,0);\end{tikzpicture}
+
+    \vspace{0.7cm}
+    {\Large Елизавета Кожемякова\par}
+
+    \vspace{0.5cm}
+    {\color{soft}\normalsize Научный руководитель\par}
+    \vspace{2pt}
+    {\large Роман Ищенко\par}
+
+    \vspace{0.9cm}
+    {\color{soft}\small 2026\par}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Фрагмент патента теряет границы разделов и контекст документа}
+    \footnotesize
+    \begin{columns}[T]
+        \begin{column}{0.52\textwidth}
+            \centering
+            \includegraphics[width=\textwidth]{sections_chunks}
+
+            \raggedright
+            {\color{soft}Разделы $s_k$ описания и фрагменты $c_j$ по 10 предложений. Красные фрагменты (10,1\%) пересекают границу раздела.}
+        \end{column}
+        \begin{column}{0.44\textwidth}
+            \begin{block}{Цель}
+                Схема индексации патентов, при которой поиск чаще находит нужный патент и фрагмент с ответом.
+            \end{block}
+            \begin{exampleblock}{Гипотезы}
+                \begin{enumerate}[1)]
+                    \item Фрагменты внутри одного раздела ищутся точнее.
+                    \item Вектор фрагмента с контекстом всего патента ищется точнее.
+                \end{enumerate}
+            \end{exampleblock}
+            \begin{alertblock}{Главное сообщение}
+                Способ поиска влияет на качество сильнее, чем схема индексации.
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Меняется схема индексации, остальной поиск фиксирован}
+    \footnotesize
+    \centering
+    \begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize,
+        box/.style={draw=soft, rounded corners=1.5pt, minimum height=1.3cm, text width=2.15cm, align=center, inner sep=2pt}]
+        \node[box, fill=blue!8] (d) at (0,0) {патенты $D$\\37\,727};
+        \node[box, fill=accent!12, draw=accent, very thick] (psi) at (2.75,0) {схема\\индексации:\\разбиение $\varphi$,\\векторы, резюме};
+        \node[box, fill=gray!10] (sig) at (5.5,0) {поиск $\sigma$\\векторный, BM25,\\гибридный};
+        \node[box, fill=gray!10] (r) at (8.25,0) {топ-50,\\переранжи-\\ровщик $r$};
+        \node[box, fill=green!8] (m) at (11,0) {$\Rk{k}$, MRR,\\EvHit@5};
+        \draw[->] (d) -- (psi);
+        \draw[->] (psi) -- (sig);
+        \draw[->] (sig) -- (r);
+        \draw[->] (r) -- (m);
+        \node[text=accent] at (2.75,-0.95) {меняется};
+        \node[text=soft] at (6.875,-0.95) {фиксировано};
+        \node[box, fill=blue!8, minimum height=0.9cm] (q) at (5.5,1.75) {150 вопросов $q_i$\\с патентом $p_i$};
+        \draw[->] (q) -- (sig);
+    \end{tikzpicture}
+
+    \bigskip
+    \raggedright
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Задача}
+                \[
+                    \varphi^* = \arg\max_{\varphi \in \Phi} \Rk{k}(\varphi)
+                \]
+                $\Rk{k}$~--- доля вопросов, у которых патент $p_i$ среди первых $k$.
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Статистика}
+                Прогоны сравниваются попарно на тех же вопросах: парный бутстреп (95\% интервал) и тест Макнемара.
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Схемы индексации различаются ценой}
+    \footnotesize
+    \centering
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.4\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}}
+        \toprule
+        \textbf{Метод} & \textbf{Что меняется} & \textbf{Цена индексации} \\
+        \midrule
+        По длине & окна по 10 предложений по склеенному тексту & базовая \\
+        \textbf{По разделам} & те же окна, но не через границу раздела; разделы найдены по заголовкам у 98,5\% патентов & без LLM, индекс на 6,5\% больше \\
+        \midrule
+        Late chunking\newline \src{Günther и др., 2024} & вектор фрагмента получается из прохода модели по всему патенту & без LLM, в 2,5 раза дольше \\
+        RAPTOR\newline \src{Sarthi и др., 2024} & над фрагментами строится дерево резюме LLM & вызов LLM на каждую группу фрагментов \\
+        Contextual Retrieval\newline \src{Anthropic, 2024} & LLM пишет к каждому фрагменту краткий контекст из патента & вызов LLM на каждый фрагмент \\
+        \bottomrule
+    \end{tabular}
+
+    \medskip
+    \raggedright
+    {\color{soft}Последние три метода добавляют во фрагмент контекст документа. В RAPTOR и Contextual Retrieval используется Qwen2.5-7B-Instruct.}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Разделы помогают переранжировщику, но не первичному поиску}
+    \footnotesize
+    {\color{soft}Весь корпус. $\Rk{1}$ на двух индексах до и после переранжирования.}
+
+    \centering
+    \includegraphics[width=0.78\textwidth]{mtalk_sections}
+
+    \raggedright
+    \begin{itemize}
+        \item После переранжирования разбиение по разделам повышает $\Rk{1}$ на 0,05--0,07 при всех трех способах поиска.
+        \item BM25 и гибридный поиск значимо точнее векторного. Лучший прогон (разделы, BM25): $\Rk{1} = 0{,}71$, MRR 0,79.
+    \end{itemize}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Late chunking: вектор фрагмента учитывает весь патент}
+    \footnotesize
+    \begin{columns}[T]
+        \begin{column}{0.52\textwidth}
+            \centering
+            \begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize,
+                box/.style={draw=soft, rounded corners=1.5pt, minimum height=0.42cm, inner sep=1.5pt}]
+                \node[anchor=west] at (0,3.05) {\textbf{Обычно:} фрагмент кодируется отдельно};
+                \foreach \i/\x in {1/0, 2/2.15, 3/4.3} {
+                    \node[box, fill=blue!8, minimum width=1.9cm] (c\i) at (\x+0.95,2.45) {фрагмент $c_\i$};
+                    \node[box, fill=gray!10, minimum width=1.9cm] (e\i) at (\x+0.95,1.7) {модель};
+                    \node (v\i) at (\x+0.95,1.05) {$v_\i$};
+                    \draw[->] (c\i) -- (e\i);
+                    \draw[->] (e\i) -- (v\i);
+                }
+                \node[anchor=west] at (0,0.35) {\textbf{Late chunking:} модель видит весь патент};
+                \node[box, fill=blue!8, minimum width=6.2cm] (doc) at (3.1,-0.3) {патент целиком: $c_1 \mid c_2 \mid c_3$};
+                \node[box, fill=gray!10, minimum width=6.2cm] (enc) at (3.1,-1.05) {модель, окна по 8192 токена};
+                \draw[->] (doc) -- (enc);
+                \foreach \i/\x in {1/0, 2/2.15, 3/4.3} {
+                    \node[box, fill=green!8, minimum width=1.9cm] (t\i) at (\x+0.95,-1.8) {токены $c_\i$};
+                    \node (w\i) at (\x+0.95,-2.55) {$v_\i = \mathrm{mean}$};
+                    \draw[->] (t\i) -- (w\i);
+                }
+                \draw[->] (enc.south) -- (3.1,-1.59);
+            \end{tikzpicture}
+        \end{column}
+        \begin{column}{0.44\textwidth}
+            \begin{block}{Детали}
+                \begin{itemize}
+                    \item Модель jina-embeddings-v2-small-en, окно 8192 токена.
+                    \item 80\% патентов длиннее окна, они обрабатываются несколькими окнами.
+                    \item Тексты фрагментов те же, меняются только векторы.
+                \end{itemize}
+            \end{block}
+            \begin{alertblock}{Базовая линия}
+                Та же jina, которая кодирует каждый фрагмент отдельно. У bge-small окно 512 токенов.
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Late chunking чаще находит фрагмент с ответом}
+    \begin{columns}[c]
+        \begin{column}{0.62\textwidth}
+            \includegraphics[width=\textwidth]{late_effects}
+        \end{column}
+        \begin{column}{0.36\textwidth}
+            \footnotesize
+            {\color{soft}Разность метрики на тех же 150 вопросах, отрезок показывает 95\% бутстреп-интервал.}
+
+            \medskip
+            Векторный поиск, до переранжирования:
+            \begin{itemize}
+                \item EvHit@5 вырос с 0,58 до 0,67, лучше на 16 вопросах, хуже на 3;
+                \item $\Rk{10}$ вырос с 0,89 до 0,93, потерь нет.
+            \end{itemize}
+            После переранжирования MRR выше на 0,02--0,03.
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{RAPTOR добавляет в индекс резюме групп фрагментов}
+    \footnotesize
+    \begin{columns}[T]
+        \begin{column}{0.46\textwidth}
+            \centering
+            \begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize,
+                box/.style={draw=soft, rounded corners=1.5pt, minimum height=0.42cm, inner sep=1.5pt}]
+                \node[box, fill=accent!10, minimum width=2.4cm] (r) at (3.0,2.6) {резюме уровня 2};
+                \node[box, fill=accent!5, minimum width=2.2cm] (a) at (1.45,1.45) {резюме уровня 1};
+                \node[box, fill=accent!5, minimum width=2.2cm] (b) at (4.55,1.45) {резюме уровня 1};
+                \draw[->] (a) -- (r);
+                \draw[->] (b) -- (r);
+                \foreach \i in {0,...,7} {
+                    \node[box, fill=blue!8, minimum width=0.62cm] (l\i) at (0.1+0.8*\i,0.3) {$c_{\the\numexpr\i+1\relax}$};
+                }
+                \foreach \i in {0,...,3} {\draw[->] (l\i.north) -- (a.south);}
+                \foreach \i in {4,...,7} {\draw[->] (l\i.north) -- (b.south);}
+                \node[text=soft, align=center] at (3.0,-0.45) {фрагменты патента};
+                \node[text=soft, align=left, anchor=west] at (-0.2,3.35) {LLM пишет резюме каждой группы};
+            \end{tikzpicture}
+
+            \medskip
+            \raggedright
+            Фрагменты группируются кластеризацией, LLM пишет резюме группы, резюме снова группируются.
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{block}{Проверенные варианты}
+                \begin{itemize}
+                    \item \textbf{k-means.} Дерево внутри патента, поиск по всем узлам сразу.
+                    \item \textbf{Обход дерева.} То же дерево, поиск сверху вниз: 5 корней, 10 резюме, 50 фрагментов.
+                    \item \textbf{Global.} Одно дерево над всем корпусом (UMAP и GMM).
+                \end{itemize}
+            \end{block}
+            \begin{alertblock}{Цена}
+                Десятки тысяч вызовов LLM при индексации.
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{BM25 остается лучшим, дерево резюме не помогает}
+    \footnotesize
+    \begin{columns}[T]
+        \begin{column}{0.56\textwidth}
+            {\color{soft}Разбиение по разделам, после переранжирования.}
+
+            \smallskip
+            \centering
+            \setlength{\tabcolsep}{3.5pt}
+            \begin{tabular}{llcccc}
+                \toprule
+                \textbf{Поиск} & \textbf{Векторы} & R@1 & R@10 & MRR & EvHit@5 \\
+                \midrule
+                \multirow{3}{*}{векторный} & bge-small & 0,82 & 0,95 & 0,86 & 0,79 \\
+                & jina, обычные & 0,77 & 0,93 & 0,82 & 0,79 \\
+                & jina, late & 0,80 & 0,92 & 0,85 & 0,84 \\
+                \midrule
+                \multirow{3}{*}{гибридный} & bge-small & 0,85 & 0,98 & 0,90 & 0,87 \\
+                & jina, обычные & 0,83 & 0,99 & 0,89 & 0,87 \\
+                & jina, late & 0,87 & 0,98 & 0,91 & 0,87 \\
+                \midrule
+                BM25 & --- & \textbf{0,89} & \textbf{0,99} & \textbf{0,93} & \textbf{0,87} \\
+                \bottomrule
+            \end{tabular}
+
+            \raggedright
+            \medskip
+            С late chunking jina почти догоняет bge-small, но не обгоняет ее.
+        \end{column}
+        \begin{column}{0.42\textwidth}
+            {\color{soft}RAPTOR против разбиения по длине: векторный поиск, после переранжирования.}
+
+            \smallskip
+            \centering
+            \setlength{\tabcolsep}{3.5pt}
+            \begin{tabular}{lccc}
+                \toprule
+                \textbf{Схема} & R@1 & R@10 & MRR \\
+                \midrule
+                По длине & 0,75 & 0,88 & 0,81 \\
+                RAPTOR, k-means & \textbf{0,80} & \textbf{0,91} & \textbf{0,85} \\
+                RAPTOR, global & 0,76 & 0,89 & 0,81 \\
+                Обход дерева & 0,69 & 0,75 & 0,72 \\
+                \bottomrule
+            \end{tabular}
+
+            \raggedright
+            \medskip
+            Поиск по всем узлам дерева: +0,05 к R@1, незначимо. Обход дерева сверху вниз: $-$0,13 по R@10.
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Способ поиска влияет на качество сильнее схемы индексации}
+    \footnotesize
+    \centering
+    \includegraphics[width=0.8\textwidth]{summary_effects}
+
+    \raggedright
+    {\color{soft}Разность с базовой линией после переранжирования на тех же вопросах, 95\% бутстреп-интервал.}
+\end{frame}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{frame}{Выводы}
+    \footnotesize
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \begin{exampleblock}{Выводы}
+                \begin{enumerate}[1)]
+                    \item Разбиение по разделам без LLM повышает $\Rk{1}$ после переранжирования на 0,05--0,07.
+                    \item Late chunking без LLM чаще находит фрагмент с ответом: EvHit@5 с 0,58 до 0,67.
+                    \item RAPTOR значимого выигрыша не дает.
+                    \item Способ поиска влияет сильнее схемы индексации, BM25 лучший во всех сравнениях.
+                \end{enumerate}
+            \end{exampleblock}
+            \begin{alertblock}{Ограничения}
+                Вопросы построены вокруг редких терминов патента. 150 вопросов.
+            \end{alertblock}
+        \end{column}
+        \begin{column}{0.46\textwidth}
+            \begin{block}{Будущее исследование}
+                \begin{itemize}
+                    \item Другие методы RAG: иерархические, графовые.
+                    \item Другие методы разбиения и индексации: Contextual Retrieval и др.
+                    \item Обобщить метод на другие наборы данных и сравниться на других бенчмарках.
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\end{document}

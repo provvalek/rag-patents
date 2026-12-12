@@ -71,10 +71,18 @@
     \begin{columns}[T]
         \begin{column}{0.52\textwidth}
             \centering
-            \includegraphics[width=\textwidth]{sections_chunks}
+            \includegraphics[width=0.9\textwidth]{sections_chunks}
 
             \raggedright
-            {\color{soft}Разделы $s_k$ описания и фрагменты $c_j$ по 10 предложений. Красные фрагменты (10,1\%) пересекают границу раздела.}
+            {\color{soft}Красные фрагменты (10,1\%) пересекают границу раздела $s_k$.}
+
+            \begin{alertblock}{Проблема}
+                Патент длиннее окна модели векторов, поэтому его делят на фрагменты фиксированной длины.
+                \begin{itemize}
+                    \item В один фрагмент попадают части разных разделов.
+                    \item Фрагмент из середины описания не содержит ни названия, ни области изобретения.
+                \end{itemize}
+            \end{alertblock}
         \end{column}
         \begin{column}{0.44\textwidth}
             \begin{block}{Цель}
@@ -86,9 +94,6 @@
                     \item Вектор фрагмента с контекстом всего патента ищется точнее.
                 \end{enumerate}
             \end{exampleblock}
-            \begin{alertblock}{Главное сообщение}
-                Способ поиска влияет на качество сильнее, чем схема индексации.
-            \end{alertblock}
         \end{column}
     \end{columns}
 \end{frame}
@@ -97,37 +102,31 @@
 \begin{frame}{Меняется схема индексации, остальной поиск фиксирован}
     \footnotesize
     \centering
-    \begin{tikzpicture}[x=1cm, y=1cm, font=\scriptsize,
-        box/.style={draw=soft, rounded corners=1.5pt, minimum height=1.3cm, text width=2.15cm, align=center, inner sep=2pt}]
-        \node[box, fill=blue!8] (d) at (0,0) {патенты $D$\\37\,727};
-        \node[box, fill=accent!12, draw=accent, very thick] (psi) at (2.75,0) {схема\\индексации:\\разбиение $\varphi$,\\векторы, резюме};
-        \node[box, fill=gray!10] (sig) at (5.5,0) {поиск $\sigma$\\векторный, BM25,\\гибридный};
-        \node[box, fill=gray!10] (r) at (8.25,0) {топ-50,\\переранжи-\\ровщик $r$};
-        \node[box, fill=green!8] (m) at (11,0) {$\Rk{k}$, MRR,\\EvHit@5};
+    \begin{tikzpicture}[x=1cm, y=1cm, font=\small,
+        box/.style={draw=soft, rounded corners=1.5pt, minimum height=0.9cm, text width=2.1cm, align=center, inner sep=2pt}]
+        \node[box, fill=blue!8] (d) at (0,0) {патенты};
+        \node[box, fill=accent!12, draw=accent, very thick] (psi) at (2.75,0) {схема индексации};
+        \node[box, fill=gray!10] (sig) at (5.5,0) {поиск};
+        \node[box, fill=gray!10] (r) at (8.25,0) {переранжи\-рование};
+        \node[box, fill=green!8] (m) at (11,0) {метрики};
         \draw[->] (d) -- (psi);
         \draw[->] (psi) -- (sig);
         \draw[->] (sig) -- (r);
         \draw[->] (r) -- (m);
-        \node[text=accent] at (2.75,-0.95) {меняется};
-        \node[text=soft] at (6.875,-0.95) {фиксировано};
-        \node[box, fill=blue!8, minimum height=0.9cm] (q) at (5.5,1.75) {150 вопросов $q_i$\\с патентом $p_i$};
+        \node[text=accent] at (2.75,-0.8) {меняется};
+        \node[text=soft] at (6.875,-0.8) {фиксировано};
+        \node[box, fill=blue!8] (q) at (5.5,1.5) {вопросы};
         \draw[->] (q) -- (sig);
     \end{tikzpicture}
 
     \bigskip
-    \raggedright
     \begin{columns}[T]
-        \begin{column}{0.48\textwidth}
+        \begin{column}{0.6\textwidth}
             \begin{block}{Задача}
                 \[
                     \varphi^* = \arg\max_{\varphi \in \Phi} \Rk{k}(\varphi)
                 \]
-                $\Rk{k}$~--- доля вопросов, у которых патент $p_i$ среди первых $k$.
-            \end{block}
-        \end{column}
-        \begin{column}{0.48\textwidth}
-            \begin{block}{Статистика}
-                Прогоны сравниваются попарно на тех же вопросах: парный бутстреп (95\% интервал) и тест Макнемара.
+                $\Rk{k}$~--- доля вопросов, у которых нужный патент среди первых $k$.
             \end{block}
         \end{column}
     \end{columns}
